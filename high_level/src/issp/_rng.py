@@ -5,7 +5,7 @@ from collections.abc import Iterable, Iterator
 from typing import Any
 
 from ._bytes import byte_size, xor
-from ._crypto import AES128, CTR, BlockCipher, StreamCipher
+from ._crypto import AES128, BlockCipher, StreamCipher
 from ._hash import sha256
 from ._random import random_bytes
 from ._verify import HMAC, SHA1, Hash
@@ -185,8 +185,10 @@ class TRNG(RNG[bytes]):
         del seed  # Unused
 
 
-class Fortuna(CipherRNG):
+class Fortuna(RNG[bytes]):
     """Fortuna RNG."""
+
+    MAX_REQUEST_SIZE = 2**20
 
     def __init__(
         self,
@@ -194,8 +196,10 @@ class Fortuna(CipherRNG):
         pools: int = 5,
         reseed_length: int = 120,
         accumulation_rate: float = 1.0,
+        cipher: BlockCipher | None = None,
     ) -> None:
-        super().__init__(CTR(AES128()))
+        self._cipher = cipher or AES128()
+        self._counter = 1
         self._sources = tuple(sources)
         self._pools = tuple(bytearray() for _ in range(pools))
         self._reseed_length = reseed_length
@@ -225,10 +229,35 @@ class Fortuna(CipherRNG):
         self._reseed_count += 1
         self.set_seed(sha256(self._cipher.key + sha256(self._key_entropy())))
 
-    def __next__(self) -> int:
+    def _generate_blocks(self, count: int) -> bytes:
+        output = bytearray()
+        for _ in range(count):
+            output.extend(self._cipher.encrypt(self._counter.to_bytes(self._cipher.block_size)))
+            self._counter += 1
+        return bytes(output)
+
+    def _request(self, size: int) -> bytes:
         if len(self._pools[0]) >= self._reseed_length:
             self._reseed()
-        return super().__next__()
+        block_size = self._cipher.block_size
+        output = self._generate_blocks(-(-size // block_size))[:size]
+        key_size = len(self._cipher.key)
+        self.set_seed(self._generate_blocks(-(-key_size // block_size))[:key_size])
+        return output
+
+    def __next__(self) -> int:
+        return self._request(1)[0]
+
+    def byte_stream(self, size: int | None = None) -> Iterator[int]:
+        while size is None or size > 0:
+            request_size = self.MAX_REQUEST_SIZE if size is None else size
+            request_size = min(request_size, self.MAX_REQUEST_SIZE)
+            yield from self._request(request_size)
+            if size is not None:
+                size -= request_size
+
+    def set_seed(self, seed: bytes) -> None:
+        self._cipher.key = seed
 
 
 class OTP(RNG[int]):

@@ -7,6 +7,7 @@
 #   random bytes from these sources using their `bytes` method.
 # - Entropy pools are bytearrays that accumulate data from the entropy sources.
 # - When using a pool for reseeding, deskew it by hashing its content, then clear it.
+# - As a simplification, you don't need to rekey the generator after each request.
 
 import threading
 import time
