@@ -5,21 +5,27 @@ The problematic line is:
 user_input("Password", data.buf, sizeof(data));
 
 The last parameter should instead be `sizeof(data.buf) - 1` (16 bytes - the NULL terminator).
-Since it is considering the size of the whole `data` struct (24 bytes), this allows us
-to overflow the buffer by 8 bytes, writing within the bounds of the `auth_success` pointer.
+Since it is considering the size of the whole `data` struct (40 bytes), this allows us to
+write 24 bytes past the start of `buf`, overflowing it into the `auth_success` pointer (and
+even onto the stack beyond the struct).
 
-2. To call the shellcode function, we need to overwrite the `data.auth_success` function pointer
+2. The password is randomly generated at each run and stored in the `data.password` field.
+Since it is the first field of the struct, its value is printed by `dlog_var(data)` before the
+input is read, so we can simply read it from the debug output and use it as the valid password.
+
+To call the shellcode function, we need to overwrite the `data.auth_success` function pointer
 with the address of the shellcode function. However, unlike the previous exercises, the pointer
 is only called when the authentication *succeeds*, so the overflow alone is not enough: we must
-also make `strcmp(data.buf, "p4ssw0rd")` return 0. This means the input has to start with the
-valid password "p4ssw0rd" followed by a NULL terminator, so that `strcmp` stops there and
-matches, while the bytes past the terminator still overflow the buffer and reach the pointer.
-Since `buf` (16 bytes) is immediately followed by the 8 bytes `auth_success` function pointer,
-with no padding in between, a working malicious input must be structured as follows:
+also make `strcmp(data.buf, data.password)` return 0. This means the input has to start with the
+valid (leaked) password followed by a NULL terminator, so that `strcmp` stops there and matches,
+while the bytes past the terminator still overflow the buffer and reach the pointer.
+The struct is laid out as `password` (16 bytes), `buf` (16 bytes), then the 8 bytes
+`auth_success` function pointer. Since the input is written starting at `buf`,
+a working malicious input must be structured as follows:
 
 [8 bytes password] [1 NULL byte] [7 arbitrary bytes] [8 bytes shellcode address]
 
-Example (shellcode: 0x104167d08)
---------------------------------
-Password: p4ssw0rd\00PPPPPPP\08\7d\16\04\01
+Example (leaked password: "a7x3k9qd", hex "\61\37\78\33\6b\39\71\64", shellcode: 0x104167d08)
+----------------------------------------------------------------------------------------------
+Password: \61\37\78\33\6b\39\71\64\00PPPPPPP\08\7d\16\04\01
 You got shell!

@@ -8,6 +8,8 @@
 #include "util.h"
 
 #define BUF_SIZE 16
+#define PASS_SIZE 16
+#define PASS_LEN 8
 
 void shellcode(void) {
     puts("You got shell!");
@@ -24,15 +26,17 @@ int main(int argc, char *argv[]) {
     dlog_fun(shellcode);
 
     struct {
+        char password[PASS_SIZE];
         char buf[BUF_SIZE];
         void (*auth_success)(void);
     } data = { .auth_success = greet };
+    random_string(data.password, PASS_LEN + 1);
     dlog_var(data);
 
     user_input("Password", data.buf, sizeof(data));
     dlog_var(data);
 
-    if (strcmp(data.buf, "p4ssw0rd") == 0) {
+    if (strcmp(data.buf, data.password) == 0) {
         data.auth_success();
         return 0;
     }
