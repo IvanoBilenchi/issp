@@ -14,8 +14,9 @@ from typing import Any
 
 from issp import Actor, Channel, FileServer, Message, run_main
 
-DEFAULT_LABEL = 2  # Secret
-DEFAULT_CLEARANCE = 0  # Unclassified
+# TO-DO: Choose fail-safe default values.
+DEFAULT_LABEL: int  # Label of files with no explicit label.
+DEFAULT_CLEARANCE: int  # Clearance of users with no explicit clearance.
 
 
 class Server(FileServer):

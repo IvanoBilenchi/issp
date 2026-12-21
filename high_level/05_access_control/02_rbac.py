@@ -17,8 +17,10 @@ from typing import Any
 
 from issp import Actor, Channel, FileServer, Message, run_main
 
-DEFAULT_ASSIGNMENTS: set[str] = set()  # No roles assigned
-DEFAULT_SESSION: set[str] = set()  # No active roles
+# TO-DO: Choose fail-safe default values.
+DEFAULT_ASSIGNMENTS: set[str]  # Roles of users with no explicit assignments.
+DEFAULT_PERMISSIONS: set[str]  # Permissions of roles with no explicit permissions.
+DEFAULT_SESSION: set[str]  # Active roles of users with no session.
 
 
 class Server(FileServer):

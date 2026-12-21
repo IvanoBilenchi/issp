@@ -9,14 +9,19 @@
 #   - "year" (int): the movie's release year.
 # - The environment has the following attributes:
 #   - "date" (datetime): the current date.
-# - The following policies must be enforced:
-#   - Rating policy: a user can watch a movie only if they are old enough for its rating
-#                    (G: no restrictions, PG-13: 13+, R: 17+).
-#   - Release policy: movies released in 2023 or later can only be watched by paying users,
-#                     except during the promotional period (from December 25 to December 31).
+# - Watching a movie is governed by a single policy, combining the following rules:
+#   - Rating: a user can watch a movie only if they are old enough for its rating
+#             (G: no restrictions, PG-13: 13+, R: 17+).
+#   - Release: movies released in 2023 or later can only be watched by paying users.
+#   - Promo: the release rule does not apply during the promotional period
+#            (from December 25 to December 31).
 # - Make sure to implement fail-safe defaults for missing attributes.
+#
+# Hints:
+# - Define each rule as a function with the same signature as the policy,
+#   then combine the rules into the policy via a boolean expression.
 
-import datetime
+import datetime as dt
 from collections.abc import Callable
 from typing import Any
 
@@ -27,9 +32,11 @@ type Policy = Callable[[dict[str, Any], dict[str, Any], dict[str, Any]], bool]
 NEW_MOVIE_YEAR = 2023  # New movie release year.
 RATINGS_AGE = {"G": 0, "PG-13": 13, "R": 17}  # Minimum ages for ratings.
 
-DEFAULT_AGE = 0  # Default age for users.
-DEFAULT_MOVIE_YEAR = NEW_MOVIE_YEAR  # Default year for movies.
-DEFAULT_RATING = "R"  # Default rating for movies.
+# TO-DO: Choose fail-safe default values for missing attributes.
+DEFAULT_AGE: int  # Default age for users.
+DEFAULT_PAYING: bool  # Default paying status for users.
+DEFAULT_MOVIE_YEAR: int  # Default year for movies.
+DEFAULT_RATING: str  # Default rating for movies.
 
 
 class Server(FileServer):
@@ -63,31 +70,29 @@ class Server(FileServer):
         }
 
         self.env = {
-            "date": datetime.datetime.now(tz=datetime.UTC),
+            "date": dt.datetime.now(tz=dt.UTC),
         }
 
-        # TO-DO: Define the policies.
+        # TO-DO: Define the rules.
 
-        def rating_policy(s: dict[str, Any], o: dict[str, Any], e: dict[str, Any]) -> bool:
+        def watch_policy(s: dict[str, Any], o: dict[str, Any], e: dict[str, Any]) -> bool:
+            # TO-DO: Combine the rules.
             return False
 
-        def release_policy(s: dict[str, Any], o: dict[str, Any], e: dict[str, Any]) -> bool:
-            return False
-
-        # In this simple system, policies are applied based on the requested action.
-        self.policies = {
-            "read": [rating_policy, release_policy],
+        # In this simple system, each action is governed by a single policy.
+        self.policies: dict[str, Policy] = {
+            "read": watch_policy,
         }
 
     def authorize(self, sender: str, body: dict[str, Any]) -> bool:
         # Reject unknown actions.
-        if (policies := self.policies.get(body["action"])) is None:
+        if (policy := self.policies.get(body["action"])) is None:
             return False
 
-        # Allow access only if all policies for the action are satisfied.
+        # Allow access only if the policy for the action is satisfied.
         subj = self.subj.get(sender, {})
         obj = self.obj.get(body["path"], {})
-        return all(policy(subj, obj, self.env) for policy in policies)
+        return policy(subj, obj, self.env)
 
 
 def server(channel: Channel) -> None:

@@ -17,6 +17,8 @@ CHARSET = string.ascii_lowercase
 
 
 def crack_password(target: bytes) -> str:
+    # log.progress() is only used to show progress in the terminal.
+    # The line is equivalent to `for candidate in generate_bytes(charset=CHARSET):`
     for candidate in log.progress(generate_bytes(charset=CHARSET)):
         if hash_fn(candidate) == target:
             return candidate.decode()

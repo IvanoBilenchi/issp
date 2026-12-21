@@ -17,8 +17,9 @@ from typing import Any
 
 from issp import Actor, Channel, FileServer, Message, run_main
 
-DEFAULT_ASSIGNMENTS: set[str] = set()  # No roles assigned
-DEFAULT_SESSION: set[str] = set()  # No active roles
+DEFAULT_ASSIGNMENTS: set[str] = set()  # Roles of users with no explicit assignments: none.
+DEFAULT_PERMISSIONS: set[str] = set()  # Permissions of roles with no explicit permissions: none.
+DEFAULT_SESSION: set[str] = set()  # Active roles of users with no session: none.
 
 
 class Server(FileServer):
@@ -53,14 +54,14 @@ class Server(FileServer):
 
         # Check if the user has the required permission for the action.
         for role in self.sessions.get(sender, DEFAULT_SESSION):
-            if action in self.roles.get(role, DEFAULT_ASSIGNMENTS):
+            if action in self.roles.get(role, DEFAULT_PERMISSIONS):
                 return True
 
         return False
 
     def start_session(self, sender: str, body: dict[str, Any]) -> dict[str, Any]:
         requested_roles = set(body["roles"])
-        available_roles = self.assignments.get(sender, set())
+        available_roles = self.assignments.get(sender, DEFAULT_ASSIGNMENTS)
 
         # Make sure the user is only requesting roles they have been assigned.
         if not requested_roles.issubset(available_roles):
@@ -77,12 +78,22 @@ class Server(FileServer):
 
     def add_role(self, sender: str, body: dict[str, Any]) -> dict[str, Any]:
         del sender  # Unused.
-        self.assignments[body["target"]].add(body["role"])
+        role = body["role"]
+
+        # Only allow assigning roles that exist.
+        if role not in self.roles:
+            return {"status": "invalid role"}
+
+        # Users with no assignments yet are not in the data structure.
+        target = body["target"]
+        self.assignments[target] = self.assignments.get(target, DEFAULT_ASSIGNMENTS) | {role}
         return {"status": "success"}
 
     def remove_role(self, sender: str, body: dict[str, Any]) -> dict[str, Any]:
         del sender  # Unused.
-        self.assignments[body["target"]].discard(body["role"])
+        # Removing a role from a user with no assignments is a no-op.
+        if roles := self.assignments.get(body["target"]):
+            roles.discard(body["role"])
         return {"status": "success"}
 
 

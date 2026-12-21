@@ -12,9 +12,11 @@ from typing import Any
 
 from issp import Actor, Channel, FileServer, Message, run_main
 
-DEFAULT_ACL: dict[str, set[str]] = {}  # Empty ACL
-DEFAULT_PERMISSIONS: set[str] = set()  # No permissions
 ASSIGNABLE_PERMISSIONS = {"read", "write"}  # Permissions that can be assigned
+
+# TO-DO: Choose fail-safe default values.
+DEFAULT_ACL: dict[str, set[str]]  # ACL of files with no explicit ACL.
+DEFAULT_PERMISSIONS: set[str]  # Permissions of users not in a file's ACL.
 
 
 class Server(FileServer):

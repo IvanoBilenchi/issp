@@ -12,9 +12,10 @@ from typing import Any
 
 from issp import Actor, Channel, FileServer, Message, run_main
 
-DEFAULT_ACL: dict[str, set[str]] = {}  # Empty ACL
-DEFAULT_PERMISSIONS: set[str] = set()  # No permissions
-ASSIGNABLE_PERMISSIONS = {"read", "write"}
+ASSIGNABLE_PERMISSIONS = {"read", "write"}  # Permissions that can be assigned
+
+DEFAULT_ACL: dict[str, set[str]] = {}  # ACL of files with no explicit ACL: empty.
+DEFAULT_PERMISSIONS: set[str] = set()  # Permissions of users not in a file's ACL: none.
 
 
 class Server(FileServer):
@@ -49,9 +50,12 @@ class Server(FileServer):
 
     def set_permissions(self, sender: str, body: dict[str, Any]) -> dict[str, Any]:
         del sender  # Unused.
-        permissions = set(body["permissions"])
-        permissions &= ASSIGNABLE_PERMISSIONS  # Remove disallowed permissions.
-        self.acls[body["path"]][body["target"]] = permissions
+        acl = self.acls[body["path"]]
+        current = acl.get(body["target"], DEFAULT_PERMISSIONS)
+        requested = set(body["permissions"]) & ASSIGNABLE_PERMISSIONS  # Remove disallowed ones.
+
+        # Only replace the assignable permissions, keeping the others (e.g. "owner") untouched.
+        acl[body["target"]] = (current - ASSIGNABLE_PERMISSIONS) | requested
         return {"status": "success"}
 
 
